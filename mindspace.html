@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>mindspace — your quiet corner</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Nunito:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg1: #f0f4ff; --bg2: #e8f5f0;
+  --accent: #8b9cf4; --accent2: #a8d8b0;
+  --text: #3d4a6b; --text-light: #8896b3;
+  --card: rgba(255,255,255,0.68);
+  --radius: 24px;
+  --font-serif: 'DM Serif Display', serif;
+  --font-sans: 'Nunito', sans-serif;
+  --spring: 0.7s cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease: 0.5s ease;
+}
+
+html, body { height: 100%; font-family: var(--font-sans); color: var(--text); overflow: hidden; }
+body { background: linear-gradient(135deg, var(--bg1) 0%, var(--bg2) 100%); transition: background 1.8s ease; }
+
+/* ── Layered backgrounds ── */
+#particles, #rain-canvas, #aurora-canvas {
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+}
+#rain-canvas { opacity: 0; transition: opacity 1.5s; }
+#rain-canvas.active { opacity: 1; }
+#aurora-canvas { opacity: 0; transition: opacity 2s; }
+#aurora-canvas.active { opacity: 0.6; }
+#glow {
+  position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: 0; transition: opacity 1.5s;
+  background: radial-gradient(ellipse at 50% 70%, rgba(251,191,36,0.2) 0%, transparent 65%);
+}
+#glow.active { opacity: 1; }
+
+/* ── App shell ── */
+#app {
+  position: relative; z-index: 1; height: 100vh;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+
+/* ── Sections ── */
+.section {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 2rem; opacity: 0; transform: translateY(20px) scale(0.97);
+  pointer-events: none; transition: opacity 0.65s ease, transform 0.65s ease;
+}
+.section.active { opacity: 1; transform: none; pointer-events: all; }
+.section.scroll-y { overflow-y: auto; justify-content: flex-start; padding-top: 4rem; padding-bottom: 7rem; }
+
+/* ── Support banner ── */
+#support-banner {
+  position: fixed; top: 1.5rem; left: 50%;
+  transform: translateX(-50%) translateY(-90px);
+  background: rgba(255,255,255,0.88); backdrop-filter: blur(18px);
+  border: 1px solid rgba(244,114,182,0.35); border-radius: 50px;
+  padding: 0.75rem 1.6rem; font-size: 14px; color: #be185d;
+  z-index: 300; transition: transform 0.65s var(--spring); white-space: nowrap;
+}
+#support-banner.show { transform: translateX(-50%) translateY(0); }
+
+/* ── Floating nav ── */
+#nav {
+  position: fixed; bottom: 1.8rem; left: 50%; transform: translateX(-50%);
+  z-index: 200; display: flex; gap: 0.5rem;
+  background: rgba(255,255,255,0.68); backdrop-filter: blur(22px);
+  border: 1px solid rgba(255,255,255,0.92); padding: 0.55rem 0.8rem;
+  border-radius: 50px; box-shadow: 0 8px 40px rgba(100,110,180,0.14);
+  opacity: 0; pointer-events: none; transition: opacity 0.5s ease;
+}
+#nav.visible { opacity: 1; pointer-events: all; }
+.nav-btn {
+  width: 42px; height: 42px; border-radius: 50%; border: none; background: transparent;
+  cursor: pointer; font-size: 18px; display: flex; align-items: center; justify-content: center;
+  transition: background 0.25s, transform 0.22s; position: relative;
+}
+.nav-btn:hover { background: rgba(139,156,244,0.16); transform: scale(1.12); }
+.nav-btn.active { background: rgba(139,156,244,0.24); }
+.nav-btn .tip {
+  position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+  background: rgba(40,45,70,0.88); color: #fff; font-size: 10px;
+  padding: 4px 10px; border-radius: 20px; white-space: nowrap;
+  opacity: 0; pointer-events: none; transition: opacity 0.2s;
+}
+.nav-btn:hover .tip { opacity: 1; }
+
+/* ── Common components ── */
+@keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
+@keyframes floatBob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+
+.sec-title {
+  font-family: var(--font-serif); font-size: clamp(1.7rem, 4vw, 2.4rem);
+  font-style: italic; margin-bottom: 0.35rem; text-align: center;
+}
+.sec-sub { font-size: 13px; color: var(--text-light); text-align: center; margin-bottom: 1.8rem; }
+
+.btn {
+  padding: 0.6rem 1.5rem; border-radius: 50px;
+  border: 1.5px solid rgba(139,156,244,0.4);
+  background: rgba(255,255,255,0.55); backdrop-filter: blur(12px);
+  color: var(--text); font-family: var(--font-sans); font-size: 13px;
+  cursor: pointer; transition: background 0.25s, transform 0.2s, box-shadow 0.25s;
+}
+.btn:hover { background: rgba(139,156,244,0.18); transform: translateY(-2px); box-shadow: 0 6px 20px rgba(139,156,244,0.18); }
+.btn-soft { background: rgba(139,156,244,0.18); border-color: rgba(139,156,244,0.5); }
+.btn-green { background: rgba(168,216,176,0.25); border-color: rgba(100,180,120,0.4); }
+
+/* glass card */
+.glass {
+  background: rgba(255,255,255,0.6); backdrop-filter: blur(18px);
+  border: 1px solid rgba(255,255,255,0.88); border-radius: var(--radius);
+  box-shadow: 0 6px 32px rgba(100,110,200,0.09);
+}
+
+/* ════ HOME ════ */
+#home { text-align: center; }
+.brand { font-family: var(--font-serif); font-size: clamp(1.5rem, 3.5vw, 2.2rem); opacity: 0.7; margin-bottom: 0.3rem; letter-spacing: 0.03em; }
+.home-q { font-family: var(--font-serif); font-size: clamp(1.7rem, 4.5vw, 3rem); font-style: italic; margin-bottom: 2.8rem; line-height: 1.3; animation: fadeUp 1s ease both; }
+.moods { display: flex; gap: 1.3rem; flex-wrap: wrap; justify-content: center; animation: fadeUp 1s 0.3s ease both; }
+.mood {
+  width: 92px; height: 92px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.85);
+  cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0.28rem; font-family: var(--font-sans); font-size: 11px; font-weight: 600;
+  color: var(--text); transition: transform var(--spring), box-shadow 0.3s;
+  animation: floatBob 5s ease-in-out infinite; backdrop-filter: blur(12px);
+}
+.mood:nth-child(2){animation-delay:.5s} .mood:nth-child(3){animation-delay:1s}
+.mood:nth-child(4){animation-delay:1.5s} .mood:nth-child(5){animation-delay:2s}
+.mood:hover { transform: translateY(-12px) scale(1.12); box-shadow: 0 20px 44px rgba(100,110,200,0.25); animation: none; }
+.mood .em { font-size: 26px; line-height: 1; }
+.mood-happy   { background: rgba(254,243,199,0.88); }
+.mood-neutral { background: rgba(224,242,254,0.88); }
+.mood-sad     { background: rgba(224,231,255,0.88); }
+.mood-anxious { background: rgba(252,231,243,0.88); }
+.mood-angry   { background: rgba(254,226,226,0.88); }
+
+/* ════ GAMES HUB ════ */
+#games-hub { text-align: center; }
+.games-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 1rem; width: 100%; max-width: 580px; margin-top: 0.5rem;
+}
+.game-card {
+  padding: 1.4rem 1rem; border-radius: 20px; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 0.6rem;
+  transition: transform var(--spring), box-shadow 0.3s;
+  border: 1.5px solid rgba(255,255,255,0.85); backdrop-filter: blur(14px);
+}
+.game-card:hover { transform: translateY(-6px) scale(1.04); box-shadow: 0 16px 40px rgba(100,110,200,0.18); }
+.game-card .gc-icon { font-size: 2rem; line-height: 1; }
+.game-card .gc-name { font-size: 12px; font-weight: 600; color: var(--text); }
+.game-card .gc-desc { font-size: 11px; color: var(--text-light); line-height: 1.4; }
+.gc-breathe  { background: rgba(224,231,255,0.82); }
+.gc-color    { background: rgba(255,247,237,0.82); }
+.gc-memory   { background: rgba(236,252,243,0.82); }
+.gc-flow     { background: rgba(224,242,254,0.82); }
+.gc-puzzle   { background: rgba(253,244,255,0.82); }
+
+/* ════ BREATHING GAME ════ */
+#game-breathe { text-align: center; }
+.breath-wrap {
+  position: relative; width: 260px; height: 260px; margin: 0 auto 1.5rem;
+  display: flex; align-items: center; justify-content: center;
+}
+.breath-ring {
+  position: absolute; border-radius: 50%;
+  border: 2px solid rgba(139,156,244,0.4);
+  background: radial-gradient(circle, rgba(139,156,244,0.18) 0%, transparent 70%);
+}
+.breath-ring-outer { width: 260px; height: 260px; }
+.breath-ring-mid   { width: 190px; height: 190px; }
+.breath-ring-inner { width: 120px; height: 120px; background: radial-gradient(circle, rgba(167,210,244,0.35) 0%, rgba(139,156,244,0.15) 60%, transparent 80%); }
+#breath-label {
+  font-family: var(--font-serif); font-size: 1.35rem; font-style: italic;
+  color: var(--text); opacity: 0.78; transition: opacity 0.6s; z-index: 2;
+}
+#breath-count { font-size: 12px; color: var(--text-light); margin-top: 0.4rem; }
+.breath-controls { display: flex; gap: 0.75rem; justify-content: center; margin-top: 1rem; }
+/* Breathing CSS animation driven by JS class */
+.breathing-in .breath-ring-outer { animation: bScale 4s ease-in-out forwards; }
+.breathing-in .breath-ring-mid   { animation: bScale 4s 0.2s ease-in-out forwards; }
+.breathing-in .breath-ring-inner { animation: bScale 4s 0.4s ease-in-out forwards; }
+.breathing-out .breath-ring-outer { animation: bScaleOut 4s ease-in-out forwards; }
+.breathing-out .breath-ring-mid   { animation: bScaleOut 4s 0.2s ease-in-out forwards; }
+.breathing-out .breath-ring-inner { animation: bScaleOut 4s 0.4s ease-in-out forwards; }
+@keyframes bScale    { from { transform: scale(1); } to { transform: scale(1.28); } }
+@keyframes bScaleOut { from { transform: scale(1.28); } to { transform: scale(1); } }
+
+/* ════ COLOR GAME ════ */
+#game-color { text-align: center; }
+.color-grid {
+  display: grid; grid-template-columns: repeat(6, 1fr);
+  gap: 10px; max-width: 400px; margin: 0 auto 1.5rem;
+}
+.color-cell {
+  aspect-ratio: 1; border-radius: 14px; cursor: pointer;
+  transition: transform 0.4s var(--spring), filter 0.4s;
+  border: 2px solid rgba(255,255,255,0.7);
+  position: relative; overflow: hidden;
+}
+.color-cell.filled { transform: scale(0.9); filter: brightness(0.9) saturate(1.3); }
+.color-cell::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit;
+  background: rgba(255,255,255,0.5); opacity: 0;
+  transition: opacity 0.3s;
+}
+.color-cell:hover::after { opacity: 1; }
+.color-cell.filled::after { opacity: 0; }
+.color-ripple {
+  position: absolute; border-radius: 50%; pointer-events: none;
+  background: rgba(255,255,255,0.55);
+  animation: rippleOut 0.6s ease-out forwards;
+}
+@keyframes rippleOut { from { transform: scale(0); opacity: 1; } to { transform: scale(3); opacity: 0; } }
+.color-palette {
+  display: flex; gap: 0.6rem; justify-content: center; flex-wrap: wrap; margin-bottom: 1rem;
+}
+.pal-btn {
+  width: 36px; height: 36px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.8);
+  cursor: pointer; transition: transform 0.25s, box-shadow 0.25s;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+.pal-btn:hover { transform: scale(1.2); }
+.pal-btn.selected { transform: scale(1.25); box-shadow: 0 0 0 3px white, 0 0 0 5px rgba(139,156,244,0.5); }
+.color-actions { display: flex; gap: 0.75rem; justify-content: center; }
+#color-msg { font-size: 12px; color: var(--text-light); font-style: italic; margin-bottom: 0.5rem; min-height: 18px; }
+
+/* ════ MEMORY GAME ════ */
+#game-memory { text-align: center; }
+.mem-lights {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 12px; max-width: 280px; margin: 0 auto 1.5rem;
+}
+.mem-light {
+  aspect-ratio: 1; border-radius: 18px; cursor: pointer;
+  transition: transform 0.3s, filter 0.3s, box-shadow 0.3s;
+  border: 2px solid rgba(255,255,255,0.7);
+  filter: brightness(0.72) saturate(0.6);
+  box-shadow: none;
+}
+.mem-light.lit {
+  filter: brightness(1.1) saturate(1.4);
+  box-shadow: 0 0 22px 4px var(--glow-col, rgba(139,156,244,0.5));
+  transform: scale(1.06);
+}
+.mem-light.wrong { animation: wobble 0.4s ease; }
+@keyframes wobble { 0%,100%{transform:scale(1)} 25%{transform:scale(1.08) rotate(-4deg)} 75%{transform:scale(1.08) rotate(4deg)} }
+#mem-status { font-size: 13px; color: var(--text-light); min-height: 20px; margin-bottom: 0.5rem; }
+#mem-round { font-size: 12px; color: var(--text-light); font-style: italic; }
+.mem-actions { display: flex; gap: 0.75rem; justify-content: center; margin-top: 1rem; }
+
+/* ════ FLOW GAME ════ */
+#game-flow { text-align: center; overflow: hidden; }
+#flow-canvas-wrap {
+  width: min(520px, 88vw); height: min(320px, 42vh);
+  border-radius: var(--radius); position: relative; overflow: hidden;
+  cursor: crosshair; margin: 0 auto 1rem;
+}
+.leaf {
+  position: absolute; pointer-events: none;
+  width: 46px; height: 30px;
+  transition: left 0.5s cubic-bezier(0.25,0.46,0.45,0.94), top 0.5s cubic-bezier(0.25,0.46,0.45,0.94);
+}
+.ripple-wave {
+  position: absolute; border-radius: 50%; pointer-events: none;
+  border: 1.5px solid rgba(100,160,220,0.3);
+  animation: waveOut 2s ease-out forwards;
+}
+@keyframes waveOut { from { transform: scale(0); opacity: 0.8; } to { transform: scale(4); opacity: 0; } }
+#flow-hint { font-size: 12px; color: var(--text-light); font-style: italic; }
+
+/* ════ PUZZLE GAME ════ */
+#game-puzzle { text-align: center; }
+#puzzle-area {
+  width: min(440px, 88vw); min-height: 220px;
+  border-radius: var(--radius); position: relative;
+  margin: 0 auto 1rem; padding: 1.2rem;
+  display: flex; flex-wrap: wrap; gap: 10px;
+  justify-content: center; align-items: center;
+}
+.puzz-target {
+  width: 80px; height: 80px; border-radius: 16px;
+  border: 2px dashed rgba(139,156,244,0.4);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.6rem; position: relative; transition: background 0.3s, border-color 0.3s;
+  background: rgba(255,255,255,0.3);
+}
+.puzz-target.matched { border-style: solid; border-color: rgba(100,180,120,0.6); background: rgba(168,216,176,0.3); }
+.puzz-piece {
+  width: 64px; height: 64px; border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.5rem; cursor: grab; transition: transform var(--spring), box-shadow 0.25s;
+  border: 2px solid rgba(255,255,255,0.8); backdrop-filter: blur(10px);
+  user-select: none;
+}
+.puzz-piece:hover { transform: scale(1.12) rotate(3deg); box-shadow: 0 10px 28px rgba(100,110,200,0.22); }
+.puzz-piece.dragging { transform: scale(1.18) rotate(-3deg); opacity: 0.85; cursor: grabbing; z-index: 100; }
+.pieces-tray {
+  display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;
+  max-width: 440px; margin: 0 auto 1rem;
+}
+#puzzle-msg { font-size: 13px; color: var(--text-light); font-style: italic; min-height: 20px; }
+
+/* ════ JOURNAL ════ */
+#journal { max-width: 680px; width: 100%; gap: 1.6rem; }
+#journal-input {
+  width: 100%; min-height: 160px; resize: none; outline: none;
+  font-family: var(--font-sans); font-size: 15px; font-weight: 300;
+  color: var(--text); padding: 1.4rem; border-radius: var(--radius);
+  background: rgba(255,255,255,0.58); backdrop-filter: blur(16px);
+  border: 1px solid rgba(255,255,255,0.9);
+  box-shadow: 0 4px 24px rgba(100,110,200,0.07);
+  transition: box-shadow 0.3s, border-color 0.3s;
+}
+#journal-input::placeholder { color: #b2bdd8; }
+#journal-input:focus { box-shadow: 0 8px 36px rgba(139,156,244,0.18); border-color: rgba(139,156,244,0.42); }
+.j-actions { display: flex; gap: 0.75rem; justify-content: flex-end; }
+.entries-label { font-size: 12px; color: var(--text-light); letter-spacing: 0.07em; }
+#entries-list { display: flex; flex-direction: column; gap: 0.9rem; }
+.entry-card {
+  background: rgba(255,255,255,0.52); backdrop-filter: blur(14px);
+  border: 1px solid rgba(255,255,255,0.85); border-radius: 18px;
+  padding: 1rem 1.3rem; animation: fadeUp 0.4s ease both;
+}
+.entry-meta { font-size: 11px; color: var(--text-light); margin-bottom: 0.4rem; }
+.entry-text { font-size: 14px; line-height: 1.7; white-space: pre-wrap; }
+
+/* ════ CHAT ════ */
+#chat { max-width: 580px; width: 100%; gap: 1rem; }
+.chat-msgs { display: flex; flex-direction: column; gap: 0.9rem; flex: 1; width: 100%; }
+.bubble {
+  max-width: 78%; padding: 0.85rem 1.2rem; border-radius: 20px;
+  font-size: 14px; line-height: 1.65; animation: bubbleIn 0.42s var(--spring) both;
+}
+@keyframes bubbleIn { from { opacity: 0; transform: scale(0.82) translateY(10px); } to { opacity: 1; transform: none; } }
+.bubble-ai { align-self: center; text-align: center; background: rgba(255,255,255,0.7); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.9); box-shadow: 0 4px 20px rgba(100,110,200,0.09); }
+.bubble-user { align-self: flex-end; background: rgba(139,156,244,0.22); border: 1px solid rgba(139,156,244,0.32); }
+.typing-dots { display: flex; gap: 5px; align-items: center; padding: 4px 2px; }
+.typing-dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--text-light); animation: dot 1.2s infinite; }
+.typing-dots span:nth-child(2){animation-delay:.2s} .typing-dots span:nth-child(3){animation-delay:.4s}
+@keyframes dot { 0%,60%,100%{transform:translateY(0);opacity:0.4} 30%{transform:translateY(-6px);opacity:1} }
+.chat-input-row {
+  display: flex; gap: 0.7rem; align-items: flex-end; width: 100%;
+  background: rgba(255,255,255,0.62); backdrop-filter: blur(16px);
+  border: 1px solid rgba(255,255,255,0.9); border-radius: 20px;
+  padding: 0.65rem 0.65rem 0.65rem 1.1rem;
+}
+#chat-input { flex: 1; border: none; background: transparent; font-family: var(--font-sans); font-size: 14px; color: var(--text); resize: none; outline: none; max-height: 90px; line-height: 1.5; }
+#chat-input::placeholder { color: #b2bdd8; }
+#chat-send { width: 36px; height: 36px; border-radius: 50%; border: none; background: rgba(139,156,244,0.3); cursor: pointer; font-size: 15px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background 0.2s, transform 0.2s; }
+#chat-send:hover { background: rgba(139,156,244,0.5); transform: scale(1.08); }
+
+/* ════ DISCLAIMER ════ */
+#disclaimer { position: fixed; bottom: 0.4rem; left: 50%; transform: translateX(-50%); font-size: 10.5px; color: var(--text-light); opacity: 0.5; z-index: 50; white-space: nowrap; text-align: center; }
+
+/* ── scrollbar ── */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(139,156,244,0.22); border-radius: 4px; }
+
+@media (max-width: 540px) {
+  .mood { width: 74px; height: 74px; }
+  .mood .em { font-size: 22px; }
+  .games-grid { grid-template-columns: repeat(3, 1fr); }
+  .color-grid { grid-template-columns: repeat(5, 1fr); }
+}
+</style>
+</head>
+<body>
+
+<!-- Layered backgrounds -->
+<canvas id="particles"></canvas>
+<canvas id="rain-canvas"></canvas>
+<canvas id="aurora-canvas"></canvas>
+<div id="glow"></div>
+<div id="support-banner">maybe talk to someone you trust ❤️</div>
+
+<div id="app">
+
+  <!-- ══ HOME ══ -->
+  <section id="home" class="section active">
+    <p class="brand">mindspace</p>
+    <h1 class="home-q">how are you feeling today?</h1>
+    <div class="moods">
+      <button class="mood mood-happy"   onclick="selectMood('happy')">  <span class="em">☀️</span><span>happy</span></button>
+      <button class="mood mood-neutral" onclick="selectMood('neutral')"><span class="em">🌊</span><span>neutral</span></button>
+      <button class="mood mood-sad"     onclick="selectMood('sad')">    <span class="em">🌧️</span><span>sad</span></button>
+      <button class="mood mood-anxious" onclick="selectMood('anxious')"><span class="em">🌸</span><span>anxious</span></button>
+      <button class="mood mood-angry"   onclick="selectMood('angry')">  <span class="em">🔥</span><span>angry</span></button>
+    </div>
+  </section>
+
+  <!-- ══ GAMES HUB ══ -->
+  <section id="games-hub" class="section">
+    <h2 class="sec-title">calm games</h2>
+    <p class="sec-sub">no scores · no pressure · just peace</p>
+    <div class="games-grid">
+      <div class="game-card gc-breathe" onclick="showSection('game-breathe')">
+        <span class="gc-icon">🫁</span>
+        <span class="gc-name">breathe</span>
+        <span class="gc-desc">follow the rhythm</span>
+      </div>
+      <div class="game-card gc-color" onclick="showSection('game-color')">
+        <span class="gc-icon">🎨</span>
+        <span class="gc-name">color & relax</span>
+        <span class="gc-desc">tap to fill softly</span>
+      </div>
+      <div class="game-card gc-memory" onclick="startMemory()">
+        <span class="gc-icon">🧠</span>
+        <span class="gc-name">light memory</span>
+        <span class="gc-desc">gentle sequence</span>
+      </div>
+      <div class="game-card gc-flow" onclick="showSection('game-flow')">
+        <span class="gc-icon">🌊</span>
+        <span class="gc-name">endless flow</span>
+        <span class="gc-desc">guide the leaf</span>
+      </div>
+      <div class="game-card gc-puzzle" onclick="startPuzzle()">
+        <span class="gc-icon">🧩</span>
+        <span class="gc-name">soft puzzle</span>
+        <span class="gc-desc">no rush needed</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ GAME: BREATHE ══ -->
+  <section id="game-breathe" class="section">
+    <h2 class="sec-title">breathe with me</h2>
+    <p class="sec-sub" style="margin-bottom:1.2rem">let your body lead, your mind follow</p>
+    <div class="breath-wrap" id="breath-wrap">
+      <div class="breath-ring breath-ring-outer"></div>
+      <div class="breath-ring breath-ring-mid"></div>
+      <div class="breath-ring breath-ring-inner"></div>
+      <span id="breath-label">ready?</span>
+    </div>
+    <p id="breath-count"></p>
+    <div class="breath-controls">
+      <button class="btn btn-soft" onclick="toggleBreathing()" id="breath-btn">begin</button>
+      <button class="btn" onclick="showSection('games-hub')">← back</button>
+    </div>
+  </section>
+
+  <!-- ══ GAME: COLOR ══ -->
+  <section id="game-color" class="section">
+    <h2 class="sec-title">color & relax</h2>
+    <p id="color-msg">pick a color, then tap to fill</p>
+    <div class="color-palette" id="color-palette"></div>
+    <div class="color-grid glass" id="color-grid" style="padding:14px"></div>
+    <div class="color-actions" style="margin-top:0.75rem">
+      <button class="btn" onclick="resetColorGame()">clear canvas</button>
+      <button class="btn" onclick="showSection('games-hub')">← back</button>
+    </div>
+  </section>
+
+  <!-- ══ GAME: MEMORY ══ -->
+  <section id="game-memory" class="section">
+    <h2 class="sec-title">light memory</h2>
+    <p id="mem-round" class="sec-sub">watch the lights glow, then follow</p>
+    <div class="mem-lights" id="mem-lights"></div>
+    <p id="mem-status"></p>
+    <div class="mem-actions">
+      <button class="btn btn-soft" onclick="playMemSeq()" id="mem-play-btn">play sequence</button>
+      <button class="btn" onclick="showSection('games-hub')">← back</button>
+    </div>
+  </section>
+
+  <!-- ══ GAME: FLOW ══ -->
+  <section id="game-flow" class="section">
+    <h2 class="sec-title">endless flow</h2>
+    <p class="sec-sub" style="margin-bottom:1rem">gently guide the leaf across calm water</p>
+    <div id="flow-canvas-wrap" class="glass"
+         onmousemove="moveLeaf(event)" ontouchmove="moveLeafTouch(event)"
+         onclick="makeWave(event)">
+      <canvas id="flow-bg-canvas"></canvas>
+      <div class="leaf" id="flow-leaf">
+        <svg viewBox="0 0 46 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="23" cy="15" rx="20" ry="11" fill="#a8d8a0" opacity="0.85" transform="rotate(-10 23 15)"/>
+          <path d="M8 18 Q23 5 38 14" stroke="#6ab87a" stroke-width="1.2" fill="none"/>
+        </svg>
+      </div>
+    </div>
+    <p id="flow-hint">move your cursor · click for ripples</p>
+    <div style="display:flex;gap:.75rem;justify-content:center;margin-top:1rem">
+      <button class="btn btn-green" onclick="addLeaf()">add another leaf</button>
+      <button class="btn" onclick="showSection('games-hub')">← back</button>
+    </div>
+  </section>
+
+  <!-- ══ GAME: PUZZLE ══ -->
+  <section id="game-puzzle" class="section">
+    <h2 class="sec-title">soft puzzle</h2>
+    <p id="puzzle-msg" class="sec-sub">drag each shape to its home</p>
+    <div id="puzzle-area" class="glass"></div>
+    <div class="pieces-tray" id="pieces-tray"></div>
+    <div style="display:flex;gap:.75rem;justify-content:center">
+      <button class="btn btn-soft" onclick="startPuzzle()">new puzzle</button>
+      <button class="btn" onclick="showSection('games-hub')">← back</button>
+    </div>
+  </section>
+
+  <!-- ══ JOURNAL ══ -->
+  <section id="journal" class="section scroll-y">
+    <div style="text-align:center;margin-bottom:1rem">
+      <h2 class="sec-title">your journal</h2>
+      <p class="sec-sub" style="margin-bottom:0">safe · private · only yours</p>
+    </div>
+    <textarea id="journal-input" placeholder="write freely… no one is judging you"></textarea>
+    <div class="j-actions">
+      <button class="btn" onclick="clearJournalInput()">clear</button>
+      <button class="btn btn-soft" onclick="saveEntry()">save quietly →</button>
+    </div>
+    <p class="entries-label">previous thoughts</p>
+    <div id="entries-list"></div>
+  </section>
+
+  <!-- ══ CHAT ══ -->
+  <section id="chat" class="section scroll-y">
+    <div style="text-align:center;margin-bottom:0.5rem">
+      <h2 class="sec-title">a gentle space</h2>
+      <p class="sec-sub" style="margin-bottom:0">share what's on your mind</p>
+    </div>
+    <div class="chat-msgs" id="chat-msgs"></div>
+    <div class="chat-input-row">
+      <textarea id="chat-input" rows="1" placeholder="type something…" onkeydown="chatKeydown(event)"></textarea>
+      <button id="chat-send" onclick="sendChat()">↑</button>
+    </div>
+  </section>
+
+</div><!-- #app -->
+
+<!-- Nav -->
+<nav id="nav">
+  <button class="nav-btn" onclick="showSection('home')"       data-s="home">🏠<span class="tip">home</span></button>
+  <button class="nav-btn" onclick="showSection('games-hub')"  data-s="games-hub">🎮<span class="tip">calm games</span></button>
+  <button class="nav-btn" onclick="showSection('journal')"    data-s="journal">📓<span class="tip">journal</span></button>
+  <button class="nav-btn" onclick="showSection('chat')"       data-s="chat">💬<span class="tip">support</span></button>
+</nav>
+
+<p id="disclaimer">this is not a replacement for professional mental health support</p>
+
+<script>
+// ═══════════════════════════════════════════
+//  GLOBAL STATE
+// ═══════════════════════════════════════════
+let currentMood = localStorage.getItem('ms_mood') || null;
+let chatInited = false;
+
+const MOOD_BG = {
+  happy:   ['#fffbeb','#fef9c3','#fefce8'],
+  neutral: ['#eff6ff','#e0f2fe','#f0fdf4'],
+  sad:     ['#eef2ff','#ede9fe','#f5f3ff'],
+  anxious: ['#fdf4ff','#fce7f3','#fff1f2'],
+  angry:   ['#fff7ed','#fff1f2','#fef2f2'],
+};
+
+const MOOD_MSG = {
+  happy:  ["that warmth you're carrying — it's real ✨","happiness looks good on you today.","your smile matters, even unseen.","let yourself enjoy this fully."],
+  neutral:["neutral is okay. not every day needs to sparkle.","stillness holds its own quiet beauty.","you don't have to feel anything particular right now.","the calm between waves is still the ocean."],
+  sad:    ["it's okay to feel heavy. you don't have to be fine.","sadness is just love with nowhere to go.","you have been through hard things before. you're still here.","this feeling won't last forever."],
+  anxious:["breathe. right now, in this moment, you are safe.","your mind is just trying to protect you. let it rest.","one breath at a time. that's all that's needed.","anxiety is just worry in costume. you're still you."],
+  angry:  ["your feelings are valid. anger points to what matters.","let it breathe before you let it out.","behind every flame is something tender.","it's okay to be upset. you don't have to act on it."],
+};
+
+const GENERAL_MSG = [
+  "i'm here with you. take all the time you need.",
+  "whatever you're carrying, you don't have to carry it alone.",
+  "you reached out. that takes quiet courage.",
+  "feelings come and go like weather. you are the sky.",
+  "there's no right way to feel. your experience is valid.",
+];
+
+// ═══════════════════════════════════════════
+//  MOOD + BACKGROUND
+// ═══════════════════════════════════════════
+function selectMood(mood) {
+  currentMood = mood; localStorage.setItem('ms_mood', mood);
+  let streak = parseInt(localStorage.getItem('ms_low_streak') || '0');
+  if (mood === 'sad' || mood === 'anxious') {
+    streak++;
+    localStorage.setItem('ms_low_streak', streak);
+    if (streak >= 2) showSupportBanner();
+  } else { localStorage.setItem('ms_low_streak', '0'); }
+  applyMoodBg(mood);
+  document.getElementById('rain-canvas').classList.toggle('active', mood === 'sad');
+  document.getElementById('glow').classList.toggle('active', mood === 'happy');
+  document.getElementById('aurora-canvas').classList.toggle('active', mood === 'anxious');
+  showSection('chat'); setTimeout(() => initChat(mood), 450);
+}
+
+function applyMoodBg(mood) {
+  const c = MOOD_BG[mood] || MOOD_BG.neutral;
+  document.body.style.background = `linear-gradient(135deg, ${c[0]} 0%, ${c[1]} 50%, ${c[2]} 100%)`;
+}
+
+function showSupportBanner() {
+  const b = document.getElementById('support-banner');
+  b.classList.add('show');
+  setTimeout(() => b.classList.remove('show'), 5500);
+}
+
+// ═══════════════════════════════════════════
+//  NAV
+// ═══════════════════════════════════════════
+function showSection(id) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.s === id));
+  document.getElementById('nav').classList.add('visible');
+  if (id === 'journal') renderEntries();
+  if (id === 'game-color') initColorGame();
+  if (id === 'game-flow') initFlow();
+}
+
+// ═══════════════════════════════════════════
+//  ① BREATHING GAME
+// ═══════════════════════════════════════════
+let breathActive = false, breathTimer2 = null, breathCycles = 0, breathPhase2 = '';
+
+function toggleBreathing() {
+  breathActive = !breathActive;
+  const btn = document.getElementById('breath-btn');
+  if (breathActive) { btn.textContent = 'pause'; breathCycles = 0; runBreathCycle(); }
+  else { clearTimeout(breathTimer2); btn.textContent = 'begin'; document.getElementById('breath-label').textContent = 'paused…'; document.getElementById('breath-wrap').className = 'breath-wrap'; }
+}
+
+function runBreathCycle() {
+  if (!breathActive) return;
+  const wrap = document.getElementById('breath-wrap'); const lbl = document.getElementById('breath-label'); const cnt = document.getElementById('breath-count');
+  breathPhase2 = 'in';
+  lbl.textContent = 'breathe in…'; wrap.className = 'breath-wrap breathing-in';
+  breathTimer2 = setTimeout(() => {
+    if (!breathActive) return;
+    breathPhase2 = 'hold'; lbl.textContent = 'hold gently…'; wrap.className = 'breath-wrap';
+    breathTimer2 = setTimeout(() => {
+      if (!breathActive) return;
+      breathPhase2 = 'out'; lbl.textContent = 'breathe out…'; wrap.className = 'breath-wrap breathing-out';
+      breathTimer2 = setTimeout(() => {
+        breathCycles++;
+        cnt.textContent = breathCycles > 0 ? `${breathCycles} breath${breathCycles > 1 ? 's' : ''} completed` : '';
+        wrap.className = 'breath-wrap';
+        breathTimer2 = setTimeout(runBreathCycle, 800);
+      }, 4000);
+    }, 2200);
+  }, 4000);
+}
+
+// ═══════════════════════════════════════════
+//  ② COLOR & RELAX GAME
+// ═══════════════════════════════════════════
+const PALETTES = ['#f87171','#fb923c','#fbbf24','#4ade80','#34d399','#38bdf8','#818cf8','#c084fc','#f472b6','#94a3b8','#a78bfa','#2dd4bf'];
+let selectedColor = PALETTES[0];
+
+function initColorGame() {
+  // Palette
+  const pal = document.getElementById('color-palette');
+  pal.innerHTML = PALETTES.map((c,i) => `<button class="pal-btn${i===0?' selected':''}" style="background:${c}" data-color="${c}" onclick="selectColor('${c}',this)"></button>`).join('');
+
+  // Grid
+  const grid = document.getElementById('color-grid');
+  if (grid.children.length > 0) return; // already built
+  const baseColors = [...PALETTES, ...PALETTES].slice(0, 24);
+  const shuffled = baseColors.sort(() => Math.random() - 0.5);
+  grid.innerHTML = shuffled.map((c,i) => `
+    <div class="color-cell" data-base="${c}" style="background:${lightenHex(c,0.7)}"
+         onclick="fillCell(this)" onmouseenter="hoverCell(this)"></div>
+  `).join('');
+}
+
+function selectColor(c, btn) {
+  selectedColor = c;
+  document.querySelectorAll('.pal-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+}
+
+function fillCell(cell) {
+  cell.style.background = selectedColor;
+  cell.classList.add('filled');
+  const r = document.createElement('div');
+  r.className = 'color-ripple';
+  r.style.cssText = `width:100%;height:100%;top:0;left:0;`;
+  cell.appendChild(r); setTimeout(() => r.remove(), 600);
+  checkColorDone();
+}
+
+function hoverCell(cell) {
+  if (!cell.classList.contains('filled')) {
+    cell.style.background = lightenHex(selectedColor, 0.85);
+    cell.addEventListener('mouseleave', () => {
+      if (!cell.classList.contains('filled')) cell.style.background = lightenHex(cell.dataset.base, 0.7);
+    }, { once: true });
+  }
+}
+
+function checkColorDone() {
+  const all = document.querySelectorAll('.color-cell');
+  const done = [...all].filter(c => c.classList.contains('filled')).length;
+  const msg = document.getElementById('color-msg');
+  if (done === all.length) msg.textContent = 'beautiful 🌸 you colored everything!';
+  else msg.textContent = `${done} / ${all.length} filled · keep going`;
+}
+
+function resetColorGame() {
+  document.querySelectorAll('.color-cell').forEach(c => {
+    c.classList.remove('filled'); c.style.background = lightenHex(c.dataset.base, 0.7);
+  });
+  document.getElementById('color-msg').textContent = 'pick a color, then tap to fill';
+}
+
+function lightenHex(hex, amt) {
+  const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+  const mix = v => Math.round(v + (255 - v) * amt);
+  return `rgb(${mix(r)},${mix(g)},${mix(b)})`;
+}
+
+// ═══════════════════════════════════════════
+//  ③ MEMORY LIGHT GAME
+// ═══════════════════════════════════════════
+const MEM_COLORS = [
+  { bg:'#fde68a', glow:'rgba(251,191,36,0.7)' },  // amber
+  { bg:'#bbf7d0', glow:'rgba(52,211,153,0.7)' },  // green
+  { bg:'#bfdbfe', glow:'rgba(99,179,255,0.7)' },  // blue
+  { bg:'#e9d5ff', glow:'rgba(167,139,250,0.7)' }, // purple
+  { bg:'#fce7f3', glow:'rgba(244,114,182,0.7)' }, // pink
+  { bg:'#fed7aa', glow:'rgba(251,146,60,0.7)' },  // orange
+  { bg:'#ccfbf1', glow:'rgba(45,212,191,0.7)' },  // teal
+  { bg:'#f1f5f9', glow:'rgba(148,163,184,0.5)' }, // gray
+  { bg:'#fee2e2', glow:'rgba(248,113,113,0.7)' }, // red
+];
+let memSeq = [], memPlayer = [], memShowing = false, memRound = 1;
+
+function startMemory() {
+  showSection('game-memory');
+  buildMemGrid(); memSeq = []; memRound = 1; addMemStep(); playMemSeq();
+}
+
+function buildMemGrid() {
+  const grid = document.getElementById('mem-lights');
+  grid.innerHTML = MEM_COLORS.map((c,i) => `
+    <div class="mem-light" id="ml-${i}" data-i="${i}" style="background:${c.bg};--glow-col:${c.glow}"
+         onclick="memPlayerTap(${i})"></div>
+  `).join('');
+}
+
+function addMemStep() { memSeq.push(Math.floor(Math.random() * 9)); }
+
+function playMemSeq() {
+  if (memShowing) return;
+  memShowing = true; memPlayer = [];
+  document.getElementById('mem-status').textContent = 'watch carefully…';
+  document.getElementById('mem-play-btn').disabled = true;
+  let i = 0;
+  function showNext() {
+    if (i >= memSeq.length) { memShowing = false; document.getElementById('mem-status').textContent = 'now repeat it 🌸'; document.getElementById('mem-play-btn').disabled = false; return; }
+    const cell = document.getElementById(`ml-${memSeq[i]}`);
+    cell.classList.add('lit'); setTimeout(() => { cell.classList.remove('lit'); setTimeout(() => { i++; showNext(); }, 350); }, 650);
+  }
+  setTimeout(showNext, 500);
+}
+
+function memPlayerTap(i) {
+  if (memShowing) return;
+  const cell = document.getElementById(`ml-${i}`);
+  cell.classList.add('lit'); setTimeout(() => cell.classList.remove('lit'), 450);
+  memPlayer.push(i);
+  const pos = memPlayer.length - 1;
+  if (memPlayer[pos] !== memSeq[pos]) {
+    cell.classList.add('wrong'); setTimeout(() => cell.classList.remove('wrong'), 400);
+    document.getElementById('mem-status').textContent = 'oops — no worries, try again 🌿';
+    setTimeout(() => playMemSeq(), 1400); memPlayer = []; return;
+  }
+  if (memPlayer.length === memSeq.length) {
+    memRound++;
+    document.getElementById('mem-round').textContent = `round ${memRound} · sequence of ${memSeq.length}`;
+    document.getElementById('mem-status').textContent = `well done 🌟 one more…`;
+    setTimeout(() => { addMemStep(); playMemSeq(); }, 1200);
+  }
+}
+
+// ═══════════════════════════════════════════
+//  ④ FLOW GAME
+// ═══════════════════════════════════════════
+let flowLeaves = [], flowWaves = [], flowRaf;
+
+function initFlow() {
+  const wrap = document.getElementById('flow-canvas-wrap');
+  const canvas = document.getElementById('flow-bg-canvas');
+  canvas.width = wrap.clientWidth; canvas.height = wrap.clientHeight;
+  canvas.style.position = 'absolute'; canvas.style.inset = '0';
+  // Set main leaf starting position
+  const leaf = document.getElementById('flow-leaf');
+  leaf.style.left = (wrap.clientWidth/2 - 23) + 'px';
+  leaf.style.top  = (wrap.clientHeight/2 - 15) + 'px';
+  leaf.style.position = 'absolute';
+  flowLeaves = [{ el: leaf, x: wrap.clientWidth/2, y: wrap.clientHeight/2 }];
+  flowWaves = [];
+  drawFlowBg();
+}
+
+function drawFlowBg() {
+  const canvas = document.getElementById('flow-bg-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d'); const W = canvas.width; const H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  // Water gradient
+  const grd = ctx.createLinearGradient(0, 0, 0, H);
+  grd.addColorStop(0, 'rgba(186,230,253,0.45)');
+  grd.addColorStop(1, 'rgba(147,210,255,0.55)');
+  ctx.fillStyle = grd; ctx.fillRect(0, 0, W, H);
+  // Gentle wave lines
+  const t = Date.now() * 0.0006;
+  for (let row = 0; row < 5; row++) {
+    const y0 = (row + 1) * H / 6;
+    ctx.beginPath(); ctx.moveTo(0, y0);
+    for (let x = 0; x <= W; x += 4) {
+      const dy = Math.sin(x * 0.018 + t + row * 0.8) * 5 + Math.cos(x * 0.011 + t * 0.7) * 3;
+      ctx.lineTo(x, y0 + dy);
+    }
+    ctx.strokeStyle = `rgba(100,170,230,${0.06 + row*0.02})`; ctx.lineWidth = 1.2; ctx.stroke();
+  }
+  // Waves
+  flowWaves = flowWaves.filter(w => w.r < 120);
+  flowWaves.forEach(w => {
+    ctx.beginPath(); ctx.arc(w.x, w.y, w.r, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(100,160,220,${Math.max(0, 0.35 - w.r / 120 * 0.35)})`; ctx.lineWidth = 1; ctx.stroke();
+    w.r += 1.2;
+  });
+  flowRaf = requestAnimationFrame(drawFlowBg);
+}
+
+function moveLeaf(e) {
+  const wrap = document.getElementById('flow-canvas-wrap');
+  const rect = wrap.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  flowLeaves.forEach(l => {
+    const nx = Math.max(0, Math.min(wrap.clientWidth - 46, mx - 23));
+    const ny = Math.max(0, Math.min(wrap.clientHeight - 30, my - 15));
+    l.x = nx; l.y = ny;
+    l.el.style.left = nx + 'px'; l.el.style.top = ny + 'px';
+  });
+}
+
+function moveLeafTouch(e) { e.preventDefault(); moveLeaf(e.touches[0]); }
+
+function makeWave(e) {
+  const wrap = document.getElementById('flow-canvas-wrap');
+  const rect = wrap.getBoundingClientRect();
+  flowWaves.push({ x: e.clientX - rect.left, y: e.clientY - rect.top, r: 1 });
+}
+
+function addLeaf() {
+  const wrap = document.getElementById('flow-canvas-wrap');
+  if (flowLeaves.length >= 5) return;
+  const el = document.createElement('div');
+  el.className = 'leaf';
+  el.style.position = 'absolute';
+  el.style.left = (Math.random() * (wrap.clientWidth - 46)) + 'px';
+  el.style.top  = (Math.random() * (wrap.clientHeight - 30)) + 'px';
+  el.innerHTML = `<svg viewBox="0 0 46 30" fill="none"><ellipse cx="23" cy="15" rx="20" ry="11" fill="#${['a8d8a0','f9d9a0','b8d4f0','f0b8d4','d4c8f0'][flowLeaves.length % 5]}" opacity="0.88" transform="rotate(${-5+Math.random()*20} 23 15)"/><path d="M8 18 Q23 5 38 14" stroke="rgba(100,160,80,0.6)" stroke-width="1.2" fill="none"/></svg>`;
+  wrap.appendChild(el);
+  flowLeaves.push({ el, x: parseFloat(el.style.left), y: parseFloat(el.style.top) });
+}
+
+// ═══════════════════════════════════════════
+//  ⑤ PUZZLE GAME
+// ═══════════════════════════════════════════
+const PUZZLE_SETS = [
+  { pieces: ['🌸','🌿','🌙','⭐','🌊','🦋'], colors: ['#fce7f3','#d1fae5','#e0e7ff','#fef9c3','#dbeafe','#f0fdf4'] },
+  { pieces: ['🌈','🌻','🍃','🪨','🌺','🌾'], colors: ['#fff7ed','#fef9c3','#d1fae5','#f1f5f9','#fce7f3','#f0fdf4'] },
+  { pieces: ['☁️','🌙','💧','🌱','🔮','🍀'], colors: ['#e0f2fe','#ede9fe','#bfdbfe','#d1fae5','#ede9fe','#d1fae5'] },
+];
+let puzzleDrag = null, puzzleMatched = 0, puzzleTotal = 0;
+
+function startPuzzle() {
+  showSection('game-puzzle');
+  const set = PUZZLE_SETS[Math.floor(Math.random() * PUZZLE_SETS.length)];
+  const area = document.getElementById('puzzle-area');
+  const tray = document.getElementById('pieces-tray');
+  puzzleMatched = 0; puzzleTotal = set.pieces.length;
+  document.getElementById('puzzle-msg').textContent = 'drag each shape to its home';
+
+  area.innerHTML = set.pieces.map((p,i) => `
+    <div class="puzz-target" id="pt-${i}" data-piece="${p}" style="border-color:${set.colors[i].replace(')',',0.5)')}"
+         ondragover="e => e.preventDefault()" ondrop="dropPiece(event,${i})">
+      <span style="opacity:0.25;font-size:1.3rem">?</span>
+    </div>
+  `).join('');
+
+  const shuffled = [...set.pieces].map((p,i) => ({p,i,c:set.colors[i]})).sort(() => Math.random()-0.5);
+  tray.innerHTML = shuffled.map(({p,i,c}) => `
+    <div class="puzz-piece" id="pp-${i}" data-piece="${p}" draggable="true"
+         style="background:${c}; cursor:grab;"
+         ondragstart="startDrag(event,'${p}')"
+         ondragend="endDrag(event)"
+         ontouchstart="touchStart(event,this,'${p}')"
+         ontouchmove="touchMove(event)"
+         ontouchend="touchEnd(event)">${p}</div>
+  `).join('');
+}
+
+function startDrag(e, piece) { puzzleDrag = piece; e.target.classList.add('dragging'); }
+function endDrag(e) { e.target.classList.remove('dragging'); puzzleDrag = null; }
+
+function dropPiece(e, targetIdx) {
+  e.preventDefault();
+  const target = document.getElementById(`pt-${targetIdx}`);
+  if (!puzzleDrag || target.classList.contains('matched')) return;
+  if (target.dataset.piece === puzzleDrag) {
+    target.innerHTML = puzzleDrag; target.classList.add('matched');
+    const piece = [...document.querySelectorAll('.puzz-piece')].find(p => p.dataset.piece === puzzleDrag && !p.style.display);
+    if (piece) piece.style.opacity = '0'; setTimeout(() => { if (piece) piece.remove(); }, 400);
+    puzzleMatched++;
+    if (puzzleMatched === puzzleTotal) { document.getElementById('puzzle-msg').textContent = 'lovely ✨ every piece found its home'; }
+    else { document.getElementById('puzzle-msg').textContent = `${puzzleMatched} / ${puzzleTotal} pieces placed 🌿`; }
+  } else {
+    target.animate([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}],{duration:300});
+  }
+  puzzleDrag = null;
+}
+
+// Touch drag for puzzle
+let touchDragEl = null, touchDragPiece = '', touchClone = null;
+function touchStart(e, el, piece) {
+  e.preventDefault(); touchDragEl = el; touchDragPiece = piece;
+  touchClone = el.cloneNode(true);
+  touchClone.style.cssText = `position:fixed;z-index:9999;opacity:0.85;pointer-events:none;width:64px;height:64px;display:flex;align-items:center;justify-content:center;font-size:1.5rem;border-radius:14px;background:${el.style.background};border:2px solid rgba(255,255,255,0.8);`;
+  document.body.appendChild(touchClone);
+}
+function touchMove(e) {
+  e.preventDefault(); if (!touchClone) return;
+  const t = e.touches[0];
+  touchClone.style.left = (t.clientX - 32) + 'px'; touchClone.style.top = (t.clientY - 32) + 'px';
+}
+function touchEnd(e) {
+  if (!touchClone) return; e.preventDefault();
+  const t = e.changedTouches[0];
+  const el = document.elementFromPoint(t.clientX, t.clientY);
+  touchClone.remove(); touchClone = null;
+  const target = el && el.closest('.puzz-target');
+  if (target) {
+    const idx = parseInt(target.id.replace('pt-',''));
+    puzzleDrag = touchDragPiece; dropPiece({preventDefault:()=>{}}, idx);
+  }
+  touchDragEl = null; touchDragPiece = '';
+}
+
+// fix drag-over for targets
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => {
+  const t = e.target.closest('.puzz-target');
+  if (t) { const idx = parseInt(t.id.replace('pt-','')); dropPiece(e, idx); }
+});
+
+// ═══════════════════════════════════════════
+//  JOURNAL
+// ═══════════════════════════════════════════
+function saveEntry() {
+  const input = document.getElementById('journal-input');
+  const text = input.value.trim(); if (!text) return;
+  const entries = JSON.parse(localStorage.getItem('ms_entries') || '[]');
+  entries.unshift({ text, date: new Date().toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}), mood: currentMood || '' });
+  localStorage.setItem('ms_entries', JSON.stringify(entries.slice(0, 60)));
+  input.value = ''; localStorage.removeItem('ms_draft'); renderEntries();
+}
+
+function clearJournalInput() { document.getElementById('journal-input').value = ''; localStorage.removeItem('ms_draft'); }
+
+function renderEntries() {
+  const list = document.getElementById('entries-list');
+  const entries = JSON.parse(localStorage.getItem('ms_entries') || '[]');
+  list.innerHTML = entries.map(e => `
+    <div class="entry-card">
+      <p class="entry-meta">${e.date}${e.mood ? ' · ' + e.mood : ''}</p>
+      <p class="entry-text">${e.text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</p>
+    </div>`).join('');
+}
+
+setInterval(() => { const v = document.getElementById('journal-input').value; if (v) localStorage.setItem('ms_draft', v); }, 3000);
+
+// ═══════════════════════════════════════════
+//  CHAT
+// ═══════════════════════════════════════════
+function initChat(mood) {
+  const msgs = document.getElementById('chat-msgs'); msgs.innerHTML = ''; chatInited = true;
+  const greet = { happy:"i can feel your warmth ✨ what's making you smile?", neutral:"hello, you. just being here is enough. what's on your mind?", sad:"i see you 🌙 it's okay to not be okay. want to share?", anxious:"take a soft breath with me 🌸 you're safe here.", angry:"i hear you. your feelings are valid. want to talk about it?" };
+  showTyping().then(() => addBubble(greet[mood] || GENERAL_MSG[0], 'ai'));
+}
+
+function addBubble(text, who) {
+  const msgs = document.getElementById('chat-msgs');
+  const b = document.createElement('div'); b.className = `bubble bubble-${who}`; b.textContent = text;
+  msgs.appendChild(b); msgs.scrollTop = msgs.scrollHeight;
+}
+
+function showTyping() {
+  return new Promise(resolve => {
+    const msgs = document.getElementById('chat-msgs');
+    const t = document.createElement('div'); t.className = 'bubble bubble-ai'; t.id = 'typing';
+    t.innerHTML = '<div class="typing-dots"><span></span><span></span><span></span></div>';
+    msgs.appendChild(t); msgs.scrollTop = msgs.scrollHeight;
+    setTimeout(() => { t.remove(); resolve(); }, 1300 + Math.random() * 700);
+  });
+}
+
+function sendChat() {
+  const input = document.getElementById('chat-input'); const text = input.value.trim(); if (!text) return;
+  addBubble(text, 'user'); input.value = '';
+  const pool = currentMood ? [...(MOOD_MSG[currentMood] || []), ...GENERAL_MSG] : GENERAL_MSG;
+  showTyping().then(() => addBubble(pool[Math.floor(Math.random() * pool.length)], 'ai'));
+}
+
+function chatKeydown(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); } }
+
+// ═══════════════════════════════════════════
+//  AMBIENT PARTICLES
+// ═══════════════════════════════════════════
+(function() {
+  const canvas = document.getElementById('particles'); const ctx = canvas.getContext('2d');
+  let W, H, dots = [];
+  function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+  function mkDot() { return { x: Math.random()*W, y: Math.random()*H, r: 1+Math.random()*2.2, vx:(Math.random()-.5)*.28, vy:-.08-Math.random()*.22, a:.1+Math.random()*.22 }; }
+  resize(); for (let i=0;i<55;i++) dots.push(mkDot()); window.addEventListener('resize', resize);
+  (function draw() {
+    ctx.clearRect(0,0,W,H);
+    dots.forEach(d => { ctx.beginPath(); ctx.arc(d.x,d.y,d.r,0,Math.PI*2); ctx.fillStyle=`rgba(139,156,244,${d.a})`; ctx.fill(); d.x+=d.vx; d.y+=d.vy; if(d.y<-8||d.x<-8||d.x>W+8) Object.assign(d,mkDot(),{y:H+5}); });
+    requestAnimationFrame(draw);
+  })();
+})();
+
+// ═══════════════════════════════════════════
+//  RAIN (sad mood)
+// ═══════════════════════════════════════════
+(function() {
+  const canvas = document.getElementById('rain-canvas'); const ctx = canvas.getContext('2d');
+  let W, H, drops = [];
+  function resize() { W=canvas.width=window.innerWidth; H=canvas.height=window.innerHeight; }
+  resize(); window.addEventListener('resize', resize);
+  for (let i=0;i<70;i++) drops.push({x:Math.random()*1200,y:Math.random()*800,l:8+Math.random()*14,v:1.5+Math.random()*2.5,a:.07+Math.random()*.1});
+  (function draw() { ctx.clearRect(0,0,W,H); drops.forEach(d=>{ctx.beginPath();ctx.moveTo(d.x,d.y);ctx.lineTo(d.x-1,d.y+d.l);ctx.strokeStyle=`rgba(130,150,210,${d.a})`;ctx.lineWidth=.75;ctx.stroke();d.y+=d.v;if(d.y>H){d.y=-20;d.x=Math.random()*W;}}); requestAnimationFrame(draw); })();
+})();
+
+// ═══════════════════════════════════════════
+//  AURORA (anxious mood)
+// ═══════════════════════════════════════════
+(function() {
+  const canvas = document.getElementById('aurora-canvas'); const ctx = canvas.getContext('2d');
+  let W, H;
+  function resize() { W=canvas.width=window.innerWidth; H=canvas.height=window.innerHeight; }
+  resize(); window.addEventListener('resize', resize);
+  (function draw() {
+    ctx.clearRect(0,0,W,H);
+    const t = Date.now() * 0.0004;
+    for (let i=0;i<4;i++) {
+      const y = H*0.3 + Math.sin(t + i*1.2) * H*0.15;
+      const grd = ctx.createLinearGradient(0,y-40,0,y+40);
+      grd.addColorStop(0,'transparent');
+      grd.addColorStop(0.5,`rgba(${[180,200,240,160][i]},${[160,220,180,200][i]},${[220,200,200,240][i]},0.12)`);
+      grd.addColorStop(1,'transparent');
+      ctx.fillStyle = grd;
+      ctx.beginPath(); ctx.moveTo(0, y);
+      for (let x=0;x<=W;x+=8) { ctx.lineTo(x, y + Math.sin(x*0.012 + t*0.8 + i) * 30); }
+      ctx.lineTo(W,H); ctx.lineTo(0,H); ctx.closePath(); ctx.fill();
+    }
+    requestAnimationFrame(draw);
+  })();
+})();
+
+// ═══════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════
+window.addEventListener('DOMContentLoaded', () => {
+  if (currentMood) applyMoodBg(currentMood);
+  const draft = localStorage.getItem('ms_draft');
+  if (draft) document.getElementById('journal-input').value = draft;
+  renderEntries();
+});
+</script>
+</body>
+</html>
